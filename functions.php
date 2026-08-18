@@ -22,3 +22,39 @@ endif;
 add_action( 'wp_enqueue_scripts', 'child_theme_configurator_css', 10 );
 
 // END ENQUEUE PARENT ACTION
+require_once get_stylesheet_directory() . '/inc/class-rdav-woocommerce-assets.php';
+
+add_action('wp_enqueue_scripts', function () {
+    if (
+        ! is_woocommerce() &&
+        ! is_cart() &&
+        ! is_checkout() &&
+        ! is_account_page()
+    ) {
+        wp_dequeue_style('woocommerce-general');
+        wp_dequeue_style('woocommerce-layout');
+        wp_dequeue_style('woocommerce-smallscreen');
+
+        wp_dequeue_script('woocommerce');
+        wp_dequeue_script('wc-add-to-cart');
+    }
+}, 99);
+add_action('wp_enqueue_scripts', function () {
+    if (! is_singular() || ! has_shortcode(get_post()->post_content ?? '', 'give_form')) {
+        wp_dequeue_style('give-styles');
+        wp_dequeue_style('give');
+        wp_dequeue_script('give');
+    }
+}, 99);
+add_action('wp_enqueue_scripts', function () {
+    wp_dequeue_style('wp-block-library');
+    wp_dequeue_style('wp-block-library-theme');
+    wp_dequeue_style('global-styles');
+}, 100);
+
+add_action('wp_enqueue_scripts', function () {
+    if (!is_admin()) {
+        wp_dequeue_style('popup-maker-block-library-style');
+        wp_deregister_style('popup-maker-block-library-style');
+    }
+}, 999);
