@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Limits WooCommerce cart fragments to the purchase flow.
+ * Loads the global Elementor Menu Cart without refreshing it on every page.
  */
 final class RDAV_WooCommerce_Assets {
 	/**
@@ -19,20 +19,56 @@ final class RDAV_WooCommerce_Assets {
 	 * @return void
 	 */
 	public static function init() {
-		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_remove_cart_fragments' ), PHP_INT_MAX );
-		add_action( 'wp_print_footer_scripts', array( __CLASS__, 'maybe_remove_cart_fragments' ), 1 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'configure_cart_fragments' ), PHP_INT_MAX );
+		add_action( 'wp_print_footer_scripts', array( __CLASS__, 'remove_standard_fragments' ), 1 );
 	}
 
 	/**
-	 * Remove cart fragments outside WooCommerce shopping and checkout pages.
+	 * Use standard fragments in the purchase flow and lazy-load them elsewhere.
 	 *
-	 * Elementor can enqueue the script while rendering its global Menu Cart,
-	 * so this runs during enqueueing and again before footer scripts print.
+	 * This keeps the global header cart working on cached pages without running
+	 * WooCommerce's fragment refresh request during every ordinary page load.
 	 *
 	 * @return void
 	 */
-	public static function maybe_remove_cart_fragments() {
-		if ( self::should_load_cart_fragments() ) {
+	public static function configure_cart_fragments() {
+		if ( is_admin() || ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
+
+		if ( self::is_purchase_flow() ) {
+			wp_enqueue_script( 'wc-cart-fragments' );
+			return;
+		}
+
+		self::remove_standard_fragments();
+
+		$script_path = get_stylesheet_directory() . '/assets/js/rdav-lazy-mini-cart.js';
+
+		wp_enqueue_script(
+			'rdav-lazy-mini-cart',
+			get_stylesheet_directory_uri() . '/assets/js/rdav-lazy-mini-cart.js',
+			array(),
+			filemtime( $script_path ),
+			true
+		);
+
+		wp_localize_script(
+			'rdav-lazy-mini-cart',
+			'rdavMiniCart',
+			array(
+				'endpoint' => WC_AJAX::get_endpoint( 'get_refreshed_fragments' ),
+			)
+		);
+	}
+
+	/**
+	 * Stop Elementor from re-enqueueing standard fragments in the footer.
+	 *
+	 * @return void
+	 */
+	public static function remove_standard_fragments() {
+		if ( is_admin() || self::is_purchase_flow() ) {
 			return;
 		}
 
@@ -41,22 +77,14 @@ final class RDAV_WooCommerce_Assets {
 	}
 
 	/**
-	 * Determine whether the current request is part of the purchase flow.
+	 * Determine whether WooCommerce's normal fragment handling is needed.
 	 *
 	 * @return bool
 	 */
-	private static function should_load_cart_fragments() {
-		if ( is_admin() ) {
-			return true;
-		}
-
-		return function_exists( 'is_shop' ) && (
-			is_shop()
-			|| is_product_taxonomy()
-			|| is_product()
-			|| is_cart()
-			|| is_checkout()
-		);
+	private static function is_purchase_flow() {
+		return ( function_exists( 'is_woocommerce' ) && is_woocommerce() )
+			|| ( function_exists( 'is_cart' ) && is_cart() )
+			|| ( function_exists( 'is_checkout' ) && is_checkout() );
 	}
 }
 
