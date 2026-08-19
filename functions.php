@@ -23,6 +23,7 @@ add_action( 'wp_enqueue_scripts', 'child_theme_configurator_css', 10 );
 
 // END ENQUEUE PARENT ACTION
 require_once get_stylesheet_directory() . '/inc/class-rdav-woocommerce-assets.php';
+require_once get_stylesheet_directory() . '/inc/class-rdav-gutenberg-assets.php';
 
 add_action('wp_enqueue_scripts', function () {
     if (
@@ -44,9 +45,20 @@ add_action('wp_enqueue_scripts', function () {
         wp_dequeue_style('give-styles');
         wp_dequeue_style('give');
         wp_dequeue_script('give');
+        wp_dequeue_script('givewp-entities-public');
     }
 }, 99);
 add_action('wp_enqueue_scripts', function () {
+    if (
+        is_user_logged_in() ||
+        is_woocommerce() ||
+        is_cart() ||
+        is_checkout() ||
+        is_account_page()
+    ) {
+        return;
+    }
+
     wp_dequeue_style('wp-block-library');
     wp_dequeue_style('wp-block-library-theme');
     wp_dequeue_style('global-styles');
